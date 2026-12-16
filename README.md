@@ -143,6 +143,12 @@ console.log(decryptedStream.size(encryptedStream.size(file.size)))
 console.log(await new Response(decryptedStream).text())
 ```
 
+Calling `.text()`, `.arrayBuffer()`, or `.blob()` on the Response consumes
+the entire stream before returning the result. For large files, pipe the
+stream to a writable destination instead. When decrypting, keep the output
+temporary until the pipe completes successfully. A truncated file can fail
+after earlier chunks have been written.
+
 ### Browser usage
 
 `age-encryption` is compatible with modern bundlers such as [esbuild](https://esbuild.github.io/).
@@ -155,6 +161,21 @@ npx esbuild --target=es2022 --bundle --minify --outfile=age.js --global-name=age
 ```
 
 or download a pre-built one from the [Releases page](https://github.com/FiloSottile/typage/releases).
+
+For offline use, bundle the library with your application or serve the
+downloaded script locally. For example, a page with only local scripts
+can load the classic bundle above and an application script like this:
+
+```html
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'none'">
+<script src="./age.js" defer></script>
+<script src="./app.js" defer></script>
+```
+
+This example assumes a secure context such as HTTPS or localhost. The
+policy blocks fetch requests, including requests to the same origin.
+You can still read a user-selected file with `file.stream()`. To keep
+working after disconnecting, load both scripts before going offline.
 
 <!-- TODO: why doesn't
 
