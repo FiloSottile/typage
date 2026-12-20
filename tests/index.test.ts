@@ -33,6 +33,9 @@ describe("key generation", function () {
         const identity = await generateIdentity()
         const recipient = await identityToRecipient(identity)
 
+        assert.match(identity, /^AGE-SECRET-KEY-PQ-1/)
+        assert.match(recipient, /^age1pq1/)
+
         const e = new Encrypter()
         e.addRecipient(recipient)
         const file = await e.encrypt("age")
@@ -44,6 +47,7 @@ describe("key generation", function () {
         assert.equal(out, "age")
     })
     it("should encrypt and decrypt a file with X25519 identity", async function () {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
         const identity = await generateX25519Identity()
         const recipient = await identityToRecipient(identity)
 
