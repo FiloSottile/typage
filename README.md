@@ -36,9 +36,6 @@ deno add jsr:@age/age-encryption
 
 #### Encrypt and decrypt a file with a new recipient / identity pair
 
-`generateIdentity` returns a post-quantum hybrid identity, which starts with
-`AGE-SECRET-KEY-PQ-1...`. Its recipient starts with `age1pq1...`.
-
 ```ts
 import * as age from "age-encryption"
 
@@ -59,15 +56,20 @@ console.log(out)
 
 #### Legacy X25519 keys
 
-`Encrypter` and `Decrypter` also support the original X25519 recipients
-(`age1...`) and identities (`AGE-SECRET-KEY-1...`). X25519 keys are not
-post-quantum, so files encrypted to them could become decryptable by future
-quantum computers. Generate new keys with `generateIdentity`, and re-encrypt
+`generateIdentity` returns a post-quantum hybrid identity
+(`AGE-SECRET-KEY-PQ-1...`, `age1pq1...`).
+
+`Encrypter` and `Decrypter` also support legacy X25519 recipients
+(`age1...`) and identities (`AGE-SECRET-KEY-1...`), generated with
+`generateX25519Identity`.
+
+Files encrypted to X25519 keys could become decryptable in the future,
+potentially soon. Generate new keys with `generateIdentity`, and re-encrypt
 files that were encrypted to X25519 recipients. See [age and post-quantum
 cryptography](https://age-encryption.org/pq-warning) for more details.
 
 A file can't be encrypted to both post-quantum and X25519 recipients, because it
-would then be vulnerable to quantum computers.
+would still be vulnerable to attacks against X25519.
 
 #### ASCII armoring
 

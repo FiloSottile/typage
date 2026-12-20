@@ -15,8 +15,8 @@ import { type Identity, type Recipient } from "./index.js"
  * Generate a new native age identity.
  *
  * Currently, this returns a post-quantum hybrid identity, like
- * {@link generateHybridIdentity}. Future versions may return other
- * post-quantum identity types.
+ * {@link generateHybridIdentity}. To generate a legacy X25519 identity, use
+ * {@link generateX25519Identity}.
  *
  * @returns A promise that resolves to the new identity, a string starting with
  * `AGE-SECRET-KEY-PQ-1...`. Use {@link identityToRecipient} to produce the
