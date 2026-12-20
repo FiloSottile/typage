@@ -275,6 +275,29 @@ describe("AgeEncrypter", function () {
             d.addIdentity("AGE-SECRET-KEY-PQ-1")
         })
     })
+    it("should throw when using identities with non-ASCII characters", async function () {
+        const identity = "AGE-SECRET-KEY-1RKH0DGHQ0FU6VLXX2VW6Y3W2TKK7KR4J36N9SNDXK75JHCJ3N6JQNZJF5J"
+        // U+212A (Kelvin sign) lowercases to "k".
+        const kelvin = identity.replace("1RK", "1R\u212A")
+        assert.notEqual(kelvin, identity)
+        const d = new Decrypter()
+        assert.throws(() => { d.addIdentity(kelvin) })
+        await expect(identityToRecipient(kelvin)).rejects.toThrow()
+    })
+    it("should not include identities in errors", async function () {
+        const identities = [
+            "AGE-SECRET-KEY-1RKH0DGHQ0FU6VLXX2VW6Y3W2TKK7KR4J36N9SNDXK75JHCJ3N6JQNZJF5K",
+            await generateHybridIdentity() + "Q",
+        ]
+        for (const identity of identities) {
+            const secret = identity.slice(20, 40)
+            const d = new Decrypter()
+            expect(() => { d.addIdentity(identity) }).toThrow()
+            expect(() => { d.addIdentity(identity) }).not.toThrow(secret)
+            await expect(identityToRecipient(identity)).rejects.toThrow()
+            await expect(identityToRecipient(identity)).rejects.not.toThrow(secret)
+        }
+    })
     it("should throw when using unrecognized identity type", function () {
         const d = new Decrypter()
         assert.throws(() => {
