@@ -4,7 +4,7 @@ import { extract } from "@noble/hashes/hkdf.js"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { type Identity, type Recipient } from "./index.js"
 import { Stanza } from "./format.js"
-import { decryptFileKey, encryptFileKey } from "./recipients.js"
+import { decodeBech32, decryptFileKey, encryptFileKey } from "./recipients.js"
 import * as cbor from "./cbor.js"
 
 /**
@@ -123,8 +123,7 @@ function encodeIdentity(credential: PublicKeyCredential, rpId: string): string {
 }
 
 function decodeIdentity(identity: string): [Uint8Array, string, string[]] {
-    const { words } = bech32.decode(identity as `${string}1${string}`, false)
-    const bytes = bech32.fromWords(words)
+    const { bytes } = decodeBech32(identity)
     if (!identity.startsWith(prefix + "1")) {
         throw Error("invalid identity")
     }

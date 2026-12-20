@@ -74,14 +74,14 @@ export async function identityToRecipient(identity: string | CryptoKey): Promise
     if (isCryptoKey(identity)) {
         scalar = identity
     } else if (identity.startsWith("AGE-SECRET-KEY-PQ-1")) {
-        const res = bech32.decodeToBytes(identity)
+        const res = decodeBech32(identity)
         if (res.prefix.toUpperCase() !== "AGE-SECRET-KEY-PQ-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
         const recipient = MLKEM768X25519.getPublicKey(res.bytes)
         // Use encode directly to disable the 90 character bech32 limit.
         return bech32.encode("age1pq", bech32.toWords(recipient), false)
     } else {
-        const res = bech32.decodeToBytes(identity)
+        const res = decodeBech32(identity)
         if (!identity.startsWith("AGE-SECRET-KEY-1") ||
             res.prefix.toUpperCase() !== "AGE-SECRET-KEY-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
@@ -95,8 +95,7 @@ export class HybridRecipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const { prefix, words } = bech32.decode(s as `${string}1${string}`, false)
-        const bytes = bech32.fromWords(words)
+        const { prefix, bytes } = decodeBech32(s)
         if (!s.startsWith("age1pq1") ||
             prefix.toLowerCase() !== "age1pq" ||
             bytes.length !== 1216) { throw Error("invalid recipient") }
@@ -116,7 +115,7 @@ export class HybridIdentity implements Identity {
     private identity: Uint8Array
 
     constructor(s: string) {
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("AGE-SECRET-KEY-PQ-1") ||
             res.prefix.toUpperCase() !== "AGE-SECRET-KEY-PQ-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
@@ -246,7 +245,7 @@ export class TagRecipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("age1tag1") ||
             res.prefix.toLowerCase() !== "age1tag" ||
             res.bytes.length !== 33) { throw Error("invalid recipient") }
@@ -267,8 +266,7 @@ export class HybridTagRecipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const { prefix, words } = bech32.decode(s as `${string}1${string}`, false)
-        const bytes = bech32.fromWords(words)
+        const { prefix, bytes } = decodeBech32(s)
         if (!s.startsWith("age1tagpq1") ||
             prefix.toLowerCase() !== "age1tagpq" ||
             bytes.length !== 1249) { throw Error("invalid recipient") }
@@ -289,7 +287,7 @@ export class X25519Recipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("age1") ||
             res.prefix.toLowerCase() !== "age" ||
             res.bytes.length !== 32) { throw Error("invalid recipient") }
@@ -321,7 +319,7 @@ export class X25519Identity implements Identity {
             this.recipient = x25519.scalarMultBase(s)
             return
         }
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("AGE-SECRET-KEY-1") ||
             res.prefix.toUpperCase() !== "AGE-SECRET-KEY-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
@@ -437,6 +435,22 @@ export function decryptFileKey(body: Uint8Array, key: Uint8Array): Uint8Array | 
         return chacha20poly1305(key, nonce).decrypt(body)
     } catch {
         return null
+    }
+}
+
+export function decodeBech32(s: string): { prefix: string, bytes: Uint8Array } {
+    // Reject non-ASCII before decoding: @scure/base uses toLowerCase/toUpperCase,
+    // which folds characters like U+212A (Kelvin sign) into valid Bech32 letters.
+    if (!/^[\x21-\x7e]+$/.test(s)) {
+        throw Error("invalid Bech32 string")
+    }
+    try {
+        // Pass false to disable the 90-character Bech32 length limit.
+        const { prefix, words } = bech32.decode(s as `${string}1${string}`, false)
+        return { prefix, bytes: bech32.fromWords(words) }
+    } catch {
+        // Avoid leaking malformed private keys from @scure/base error messages.
+        throw Error("invalid Bech32 string")
     }
 }
 
