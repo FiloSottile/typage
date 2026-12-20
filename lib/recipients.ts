@@ -153,7 +153,7 @@ const hpkeMLKEM768X25519 = 0x647a
 const hpkeMLKEM768P256 = 0x0050
 const hpkeDHKEMP256 = 0x0010
 
-function hpkeContext(kemID: number, sharedSecret: Uint8Array, info: Uint8Array): { key: Uint8Array; nonce: Uint8Array } {
+export function hpkeContext(kemID: number, sharedSecret: Uint8Array, info: Uint8Array): { key: Uint8Array; nonce: Uint8Array } {
     const suiteID = hpkeSuiteID(kemID)
     const pskIDHash = hpkeLabeledExtract(suiteID, undefined, "psk_id_hash", new Uint8Array(0))
     const infoHash = hpkeLabeledExtract(suiteID, undefined, "info_hash", info)
@@ -181,7 +181,7 @@ function hpkeSuiteID(kemID: number): Uint8Array {
     return suiteID
 }
 
-function hpkeLabeledExtract(suiteID: Uint8Array, salt: Uint8Array | undefined, label: string, ikm: Uint8Array): Uint8Array {
+export function hpkeLabeledExtract(suiteID: Uint8Array, salt: Uint8Array | undefined, label: string, ikm: Uint8Array): Uint8Array {
     const labeledIKM = new Uint8Array(7 + suiteID.length + label.length + ikm.length)
     let offset = 0
     labeledIKM.set(new TextEncoder().encode("HPKE-v1"), offset)
@@ -194,7 +194,7 @@ function hpkeLabeledExtract(suiteID: Uint8Array, salt: Uint8Array | undefined, l
     return extract(sha256, labeledIKM, salt)
 }
 
-function hpkeLabeledExpand(suiteID: Uint8Array, prk: Uint8Array, label: string, info: Uint8Array, length: number): Uint8Array {
+export function hpkeLabeledExpand(suiteID: Uint8Array, prk: Uint8Array, label: string, info: Uint8Array, length: number): Uint8Array {
     const labeledInfo = new Uint8Array(2 + 7 + suiteID.length + label.length + info.length)
     let offset = 0
     labeledInfo[offset] = (length >> 8) & 0xff
@@ -229,6 +229,16 @@ function hpkeDHKEMP256Encapsulate(recipient: Uint8Array): { encapsulatedKey: Uin
     return { encapsulatedKey, sharedSecret }
 }
 
+// Computes the 4-byte tag for p256tagv2 and mlkem768p256tagv2 stanzas over the
+// raw Bech32 recipient bytes.
+export function tagV2(label: Uint8Array, encapsulatedKey: Uint8Array, recipient: Uint8Array): Uint8Array {
+    const recipientHash = sha256(recipient)
+    const ikm = new Uint8Array(encapsulatedKey.length + recipientHash.length)
+    ikm.set(encapsulatedKey, 0)
+    ikm.set(recipientHash, encapsulatedKey.length)
+    return extract(sha256, ikm, label).subarray(0, 4)
+}
+
 export class TagRecipient implements Recipient {
     private recipient: Uint8Array
 
@@ -242,17 +252,11 @@ export class TagRecipient implements Recipient {
 
     wrapFileKey(fileKey: Uint8Array): Stanza[] {
         const { encapsulatedKey, sharedSecret } = hpkeDHKEMP256Encapsulate(this.recipient)
-        const label = new TextEncoder().encode("age-encryption.org/p256tag")
-        const tag = (() => {
-            const recipientHash = sha256(this.recipient).subarray(0, 4)
-            const ikm = new Uint8Array(encapsulatedKey.length + recipientHash.length)
-            ikm.set(encapsulatedKey, 0)
-            ikm.set(recipientHash, encapsulatedKey.length)
-            return extract(sha256, ikm, label).subarray(0, 4)
-        })()
+        const label = new TextEncoder().encode("age-encryption.org/p256tagv2")
+        const tag = tagV2(label, encapsulatedKey, this.recipient)
         const { key, nonce } = hpkeContext(hpkeDHKEMP256, sharedSecret, label)
         const ciphertext = chacha20poly1305(key, nonce).encrypt(fileKey)
-        return [new Stanza(["p256tag", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
+        return [new Stanza(["p256tagv2", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
     }
 }
 
@@ -270,17 +274,11 @@ export class HybridTagRecipient implements Recipient {
 
     wrapFileKey(fileKey: Uint8Array): Stanza[] {
         const { cipherText: encapsulatedKey, sharedSecret } = MLKEM768P256.encapsulate(this.recipient)
-        const label = new TextEncoder().encode("age-encryption.org/mlkem768p256tag")
-        const tag = (() => {
-            const recipientHash = sha256(this.recipient.subarray(1184)).subarray(0, 4)
-            const ikm = new Uint8Array(encapsulatedKey.length + recipientHash.length)
-            ikm.set(encapsulatedKey, 0)
-            ikm.set(recipientHash, encapsulatedKey.length)
-            return extract(sha256, ikm, label).subarray(0, 4)
-        })()
+        const label = new TextEncoder().encode("age-encryption.org/mlkem768p256tagv2")
+        const tag = tagV2(label, encapsulatedKey, this.recipient)
         const { key, nonce } = hpkeContext(hpkeMLKEM768P256, sharedSecret, label)
         const ciphertext = chacha20poly1305(key, nonce).encrypt(fileKey)
-        return [new Stanza(["mlkem768p256tag", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
+        return [new Stanza(["mlkem768p256tagv2", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
     }
 }
 
