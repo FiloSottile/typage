@@ -18,11 +18,11 @@
         "cryptography"
     ],
     "dependencies": {
-        "@noble/ciphers": "^2.1.1",
-        "@noble/curves": "^2.0.1",
-        "@noble/hashes": "^2.0.1",
-        "@noble/post-quantum": "^0.5.3",
-        "@scure/base": "^2.0.0"
+        "@noble/ciphers": "^2.5.0",
+        "@noble/curves": "^2.5.0",
+        "@noble/hashes": "^2.5.0",
+        "@noble/post-quantum": "^0.8.0",
+        "@scure/base": "^2.5.1"
     },
     "scripts": {
         "test": "vitest --run",
