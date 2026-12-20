@@ -93,6 +93,23 @@ export { generateIdentity, generateHybridIdentity, identityToRecipient } from ".
 // eslint-disable-next-line @typescript-eslint/no-deprecated
 export { generateX25519Identity } from "./recipients.js"
 
+// Stanza types known not to be post-quantum (from age's internal/inspect).
+// Anything not listed here, including unknown custom recipients, is treated as
+// post-quantum so we don't reject future post-quantum types.
+const classicStanzaTypes = [
+    "X25519",
+    "ssh-ed25519",
+    "ssh-rsa",
+    "p256tagv2",
+    "p256tag",
+    "piv-p256", // age-plugin-yubikey, age-plugin-se
+    "tpm-ecc", // age-plugin-tpm
+    "tlock", // tlock, age-plugin-tlock
+    "ledger-k256", // age-plugin-ledger
+    "gpg-v1", // age-plugin-gpg
+    "resign-pkesk-v1", // age-plugin-resign
+]
+
 /**
  * Encrypts a file using the given passphrase or recipients.
  *
@@ -143,9 +160,15 @@ export class Encrypter {
      * Add a recipient to encrypt the file(s) for. This method can be called
      * multiple times to encrypt the file(s) for multiple recipients.
      *
-     * This version supports native X25519 recipients (`age1...`), hybrid
-     * post-quantum recipients (`age1pq1...`), tag recipients (`age1tag1...`),
-     * and hybrid tag recipients (`age1tagpq1...`).
+     * This version supports native hybrid post-quantum recipients
+     * (`age1pq1...`), hybrid tag recipients (`age1tagpq1...`), X25519
+     * recipients (`age1...`), and tag recipients (`age1tag1...`).
+     *
+     * Mixing post-quantum (`age1pq1...`, `age1tagpq1...`) and classic
+     * (`age1...`, `age1tag1...`) recipients is not allowed, as a classic
+     * stanza would make the file vulnerable to quantum computers. Custom
+     * {@link Recipient} implementations are classified by their stanza types
+     * (unknown types are assumed post-quantum).
      *
      * @param s - The recipient to encrypt the file for. Either a string
      * beginning with `age1...` or an object implementing the {@link Recipient}
@@ -192,8 +215,14 @@ export class Encrypter {
         if (this.passphrase !== null) {
             recipients = [new ScryptRecipient(this.passphrase, this.scryptWorkFactor)]
         }
+        let classic = 0
         for (const recipient of recipients) {
-            stanzas.push(...await recipient.wrapFileKey(fileKey))
+            const wrapped = await recipient.wrapFileKey(fileKey)
+            if (wrapped.some((s) => classicStanzaTypes.includes(s.args[0]))) classic++
+            stanzas.push(...wrapped)
+        }
+        if (classic > 0 && classic < recipients.length) {
+            throw new Error("incompatible recipients: can't mix post-quantum and classic recipients, or the file would be vulnerable to quantum computers")
         }
 
         const labelHeader = new TextEncoder().encode("header")
