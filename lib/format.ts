@@ -89,7 +89,27 @@ export async function parseHeader(header: ReadableStream<Uint8Array>): Promise<{
     }
 }
 
+// Matches the recipient stanza limit enforced by age v1.3.2+.
+const maxStanzas = 1024
+
+// Non-empty printable ASCII without spaces.
+function isValidArg(s: string): boolean {
+    return /^[\x21-\x7e]+$/.test(s)
+}
+
 export function encodeHeaderNoMAC(recipients: Stanza[]): Uint8Array {
+    if (recipients.length === 0) {
+        throw Error("no recipient stanzas")
+    }
+    if (recipients.length > maxStanzas) {
+        throw Error(`too many recipient stanzas: maximum is ${maxStanzas.toString()}`)
+    }
+    for (const s of recipients) {
+        if (s.args.length === 0 || !s.args.every(isValidArg)) {
+            throw Error("invalid stanza arguments")
+        }
+    }
+
     const lines: string[] = []
     lines.push("age-encryption.org/v1\n")
 

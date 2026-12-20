@@ -215,6 +215,9 @@ export class Encrypter {
         if (this.passphrase !== null) {
             recipients = [new ScryptRecipient(this.passphrase, this.scryptWorkFactor)]
         }
+        if (recipients.length === 0) {
+            throw new Error("no recipients specified")
+        }
         let classic = 0
         for (const recipient of recipients) {
             const wrapped = await recipient.wrapFileKey(fileKey)

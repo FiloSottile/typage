@@ -247,6 +247,23 @@ describe("AgeEncrypter", function () {
             e.addRecipient("foo1tgyuvdlmpejqsdf847hevurz9szk7vf3j7ytfyqecgzvphvu2d8qrtaxl6")
         })
     })
+    it("should throw when encrypting without recipients", async function () {
+        await expect(new Encrypter().encrypt("age")).rejects.toThrow("no recipients specified")
+    })
+    it("should throw when a recipient produces an invalid stanza", async function () {
+        const e = new Encrypter()
+        e.addRecipient({
+            wrapFileKey: () => [new Stanza(["example.com/x", "a\n-> injected"], new Uint8Array(32))],
+        })
+        await expect(e.encrypt("age")).rejects.toThrow("invalid stanza arguments")
+    })
+    it("should throw when encrypting to more than 1024 recipients", async function () {
+        const e = new Encrypter()
+        for (let i = 0; i < 1025; i++) {
+            e.addRecipient({ wrapFileKey: () => [new Stanza(["example.com/x"], new Uint8Array(32))] })
+        }
+        await expect(e.encrypt("age")).rejects.toThrow("too many recipient stanzas")
+    })
     it("should throw when using bad hybrid identities", function () {
         const d = new Decrypter()
         // Wrong prefix
