@@ -1,7 +1,7 @@
 import { describe, it, assert } from "vitest"
 import { base64nopad, bech32, hex } from "@scure/base"
 import { p256 } from "@noble/curves/nist.js"
-import { MLKEM768P256 } from "@noble/post-quantum/hybrid.js"
+import { ml_kem768_p256 } from "@noble/post-quantum/hybrid.js"
 import { chacha20poly1305 } from "@noble/ciphers/chacha.js"
 import { Decrypter, Encrypter, Stanza, type Identity } from "../lib/index.js"
 import { parseHeader } from "../lib/format.js"
@@ -54,7 +54,7 @@ class TagTestIdentity implements Identity {
         this.hybrid = stanzaType === "mlkem768p256tagv2"
         this.privateKey = privateKey
         this.recipient = this.hybrid ?
-            MLKEM768P256.getPublicKey(privateKey) :
+            ml_kem768_p256.getPublicKey(privateKey) :
             p256.getPublicKey(privateKey, true)
     }
 
@@ -76,7 +76,7 @@ class TagTestIdentity implements Identity {
             assert.deepEqual(tag, tagV2(label, enc, this.recipient))
 
             const sharedSecret = this.hybrid ?
-                MLKEM768P256.decapsulate(enc, this.privateKey) :
+                ml_kem768_p256.decapsulate(enc, this.privateKey) :
                 dhkemP256Decapsulate(enc, this.privateKey)
             const kemID = this.hybrid ? 0x0050 : 0x0010
             const { key, nonce } = hpkeContext(kemID, sharedSecret, label)

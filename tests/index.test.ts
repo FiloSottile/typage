@@ -5,7 +5,7 @@ import { forceWebCryptoOff, webCryptoFallback } from "../lib/x25519.js"
 import { randomBytesStream, readAll } from "../lib/io.js"
 import { base64nopad, bech32 } from "@scure/base"
 import { sha256 } from "@noble/hashes/sha2.js"
-import { MLKEM768P256 } from "@noble/post-quantum/hybrid.js"
+import { ml_kem768_p256 } from "@noble/post-quantum/hybrid.js"
 
 describe("AgeDecrypter", function () {
     it("should decrypt a file with the right passphrase", async function () {
@@ -309,7 +309,7 @@ describe("AgeEncrypter", function () {
 describe("post-quantum and classic recipients", function () {
     const x25519 = "age1tgyuvdlmpejqsdf847hevurz9szk7vf3j7ytfyqecgzvphvu2d8qrtaxl6"
     const tag = "age1tag1qt8lw0ual6avlwmwatk888yqnmdamm7xfd0wak53ut6elz5c4swx2yqdj4e"
-    const hybridTag = bech32.encode("age1tagpq", bech32.toWords(MLKEM768P256.keygen().publicKey), false)
+    const hybridTag = bech32.encode("age1tagpq", bech32.toWords(ml_kem768_p256.keygen().publicKey), false)
     const custom = (stanzaType: string): Recipient => ({
         wrapFileKey: () => [new Stanza([stanzaType], new Uint8Array(32))],
     })
