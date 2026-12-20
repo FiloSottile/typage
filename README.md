@@ -66,6 +66,9 @@ quantum computers. Generate new keys with `generateIdentity`, and re-encrypt
 files that were encrypted to X25519 recipients. See [age and post-quantum
 cryptography](https://age-encryption.org/pq-warning) for more details.
 
+A file can't be encrypted to both post-quantum and X25519 recipients, because it
+would then be vulnerable to quantum computers.
+
 #### ASCII armoring
 
 age encrypted files (the inputs of `Decrypter.decrypt` and outputs of

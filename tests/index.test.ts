@@ -1,10 +1,11 @@
 import { describe, it, assert, onTestFinished, expect } from "vitest"
-import { Decrypter, Encrypter, generateIdentity, identityToRecipient } from "../lib/index.js"
+import { Decrypter, Encrypter, generateIdentity, identityToRecipient, Stanza, type Recipient } from "../lib/index.js"
 import { generateHybridIdentity, generateX25519Identity } from "../lib/recipients.js"
 import { forceWebCryptoOff, webCryptoFallback } from "../lib/x25519.js"
 import { randomBytesStream, readAll } from "../lib/io.js"
-import { base64nopad } from "@scure/base"
+import { base64nopad, bech32 } from "@scure/base"
 import { sha256 } from "@noble/hashes/sha2.js"
+import { MLKEM768P256 } from "@noble/post-quantum/hybrid.js"
 
 describe("AgeDecrypter", function () {
     it("should decrypt a file with the right passphrase", async function () {
@@ -262,6 +263,55 @@ describe("AgeEncrypter", function () {
         assert.throws(() => {
             d.addIdentity("AGE-SECRET-KEY-FOO-1ABCDEFGH")
         })
+    })
+})
+
+describe("post-quantum and classic recipients", function () {
+    const x25519 = "age1tgyuvdlmpejqsdf847hevurz9szk7vf3j7ytfyqecgzvphvu2d8qrtaxl6"
+    const tag = "age1tag1qt8lw0ual6avlwmwatk888yqnmdamm7xfd0wak53ut6elz5c4swx2yqdj4e"
+    const hybridTag = bech32.encode("age1tagpq", bech32.toWords(MLKEM768P256.keygen().publicKey), false)
+    const custom = (stanzaType: string): Recipient => ({
+        wrapFileKey: () => [new Stanza([stanzaType], new Uint8Array(32))],
+    })
+
+    it("should encrypt to post-quantum recipients", async function () {
+        const identity = await generateHybridIdentity()
+        const e = new Encrypter()
+        e.addRecipient(await identityToRecipient(identity))
+        e.addRecipient(hybridTag)
+        e.addRecipient(custom("example.com/unknown"))
+        const file = await e.encrypt("age")
+
+        const d = new Decrypter()
+        d.addIdentity(identity)
+        assert.equal(await d.decrypt(file, "text"), "age")
+    })
+    it("should encrypt to classic recipients", async function () {
+        const e = new Encrypter()
+        e.addRecipient(x25519)
+        e.addRecipient(tag)
+        e.addRecipient(custom("piv-p256"))
+        const file = await e.encrypt("age")
+
+        const d = new Decrypter()
+        d.addIdentity("AGE-SECRET-KEY-1RKH0DGHQ0FU6VLXX2VW6Y3W2TKK7KR4J36N9SNDXK75JHCJ3N6JQNZJF5J")
+        assert.equal(await d.decrypt(file, "text"), "age")
+    })
+    it("should refuse to mix post-quantum and classic recipients", async function () {
+        const pq = await identityToRecipient(await generateHybridIdentity())
+        const cases: [string | Recipient, string | Recipient][] = [
+            [pq, x25519],
+            [x25519, pq],
+            [hybridTag, tag],
+            [pq, custom("piv-p256")],
+            [custom("example.com/unknown"), x25519],
+        ]
+        for (const [a, b] of cases) {
+            const e = new Encrypter()
+            e.addRecipient(a)
+            e.addRecipient(b)
+            await expect(e.encrypt("age")).rejects.toThrow("can't mix post-quantum and classic recipients")
+        }
     })
 })
 
