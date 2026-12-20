@@ -34,6 +34,9 @@ async function parseNextStanza(hdr: LineReader): Promise<{ s: Stanza, next?: nev
     if (args.length < 2 || args.shift() !== "->") {
         return { next: argsLine }
     }
+    if (args.length > 1 + maxArgs) {
+        throw Error("invalid stanza")
+    }
     for (const arg of args) {
         if (arg.length === 0) {
             throw Error("invalid stanza")
@@ -65,7 +68,7 @@ export async function parseHeader(header: ReadableStream<Uint8Array>): Promise<{
     headerNoMAC: Uint8Array, headerSize: number,
     rest: ReadableStream<Uint8Array>,
 }> {
-    const hdr = new LineReader(header)
+    const hdr = new LineReader(header, maxHeaderSize)
     const versionLine = await hdr.readLine()
     if (versionLine !== "age-encryption.org/v1") {
         throw Error("invalid version " + (versionLine ?? "line"))
@@ -75,12 +78,18 @@ export async function parseHeader(header: ReadableStream<Uint8Array>): Promise<{
     for (; ;) {
         const { s, next: macLine } = await parseNextStanza(hdr)
         if (s !== undefined) {
+            if (stanzas.length === maxStanzas) {
+                throw Error(`header has more than ${maxStanzas.toString()} recipient stanzas`)
+            }
             stanzas.push(s)
             continue
         }
 
         if (!macLine.startsWith("--- ")) {
             throw Error("invalid header")
+        }
+        if (stanzas.length === 0) {
+            throw Error("no recipient stanzas")
         }
         const MAC = base64nopad.decode(macLine.slice(4))
         const { rest, transcript } = hdr.close()
@@ -89,8 +98,10 @@ export async function parseHeader(header: ReadableStream<Uint8Array>): Promise<{
     }
 }
 
-// Matches the recipient stanza limit enforced by age v1.3.2+.
+// Header limits enforced on both parsing and encoding, matching age v1.3.2+.
+const maxHeaderSize = 2097152 // 2 MiB, including the MAC line
 const maxStanzas = 1024
+const maxArgs = 128 // excluding the stanza type
 
 // Non-empty printable ASCII without spaces.
 function isValidArg(s: string): boolean {
@@ -105,7 +116,7 @@ export function encodeHeaderNoMAC(recipients: Stanza[]): Uint8Array {
         throw Error(`too many recipient stanzas: maximum is ${maxStanzas.toString()}`)
     }
     for (const s of recipients) {
-        if (s.args.length === 0 || !s.args.every(isValidArg)) {
+        if (s.args.length === 0 || s.args.length > 1 + maxArgs || !s.args.every(isValidArg)) {
             throw Error("invalid stanza arguments")
         }
     }
@@ -128,8 +139,12 @@ export function encodeHeaderNoMAC(recipients: Stanza[]): Uint8Array {
 }
 
 export function encodeHeader(recipients: Stanza[], MAC: Uint8Array): Uint8Array {
-    return flatten([
+    const header = flatten([
         encodeHeaderNoMAC(recipients),
         new TextEncoder().encode(" " + base64nopad.encode(MAC) + "\n")
     ])
+    if (header.length > maxHeaderSize) {
+        throw Error(`header is larger than ${maxHeaderSize.toString()} bytes`)
+    }
+    return header
 }
