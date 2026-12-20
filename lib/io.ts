@@ -4,9 +4,22 @@ export class LineReader {
     private s: ReadableStreamDefaultReader<Uint8Array>
     private transcript: Uint8Array[] = []
     private buf: Uint8Array = new Uint8Array(0)
+    private limit: number
+    private remaining: number
 
-    constructor(stream: ReadableStream<Uint8Array>) {
+    // limit caps the total bytes consumed across all readLine calls (including
+    // newlines), without limiting unread payload bytes remaining in the stream.
+    constructor(stream: ReadableStream<Uint8Array>, limit: number) {
         this.s = stream.getReader()
+        this.limit = limit
+        this.remaining = limit
+    }
+
+    private consume(n: number): void {
+        if (n > this.remaining) {
+            throw Error(`header is larger than ${this.limit.toString()} bytes`)
+        }
+        this.remaining -= n
     }
 
     async readLine(): Promise<string | null> {
@@ -14,12 +27,14 @@ export class LineReader {
         while (true) {
             const i = this.buf.indexOf("\n".charCodeAt(0))
             if (i >= 0) {
+                this.consume(i + 1)
                 line.push(this.buf.subarray(0, i))
                 this.transcript.push(this.buf.subarray(0, i + 1))
                 this.buf = this.buf.subarray(i + 1)
                 return asciiString(flatten(line))
             }
             if (this.buf.length > 0) {
+                this.consume(this.buf.length)
                 line.push(this.buf)
                 this.transcript.push(this.buf)
             }
