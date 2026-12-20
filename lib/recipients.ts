@@ -14,20 +14,23 @@ import { type Identity, type Recipient } from "./index.js"
 /**
  * Generate a new native age identity.
  *
- * Currently, this returns an X25519 identity. In the future, this may return a
- * post-quantum hybrid identity like {@link generateHybridIdentity}. To
- * explicitly generate an X25519 identity, use {@link generateX25519Identity}.
+ * Currently, this returns a post-quantum hybrid identity, like
+ * {@link generateHybridIdentity}. Future versions may return other
+ * post-quantum identity types.
  *
  * @returns A promise that resolves to the new identity, a string starting with
- * `AGE-SECRET-KEY-1...`. Use {@link identityToRecipient} to produce the
+ * `AGE-SECRET-KEY-PQ-1...`. Use {@link identityToRecipient} to produce the
  * corresponding recipient.
  */
 export function generateIdentity(): Promise<string> {
-    return generateX25519Identity()
+    return generateHybridIdentity()
 }
 
 /**
  * Generate a new X25519 native age identity.
+ *
+ * @deprecated X25519 keys are not post-quantum. Use {@link generateIdentity}.
+ * See {@link https://age-encryption.org/pq-warning} for more details.
  *
  * @returns A promise that resolves to the new identity, a string starting with
  * `AGE-SECRET-KEY-1...`. Use {@link identityToRecipient} to produce the

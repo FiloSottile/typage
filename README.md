@@ -36,6 +36,9 @@ deno add jsr:@age/age-encryption
 
 #### Encrypt and decrypt a file with a new recipient / identity pair
 
+`generateIdentity` returns a post-quantum hybrid identity, which starts with
+`AGE-SECRET-KEY-PQ-1...`. Its recipient starts with `age1pq1...`.
+
 ```ts
 import * as age from "age-encryption"
 
@@ -54,18 +57,14 @@ const out = await d.decrypt(ciphertext, "text")
 console.log(out)
 ```
 
-#### Encrypt and decrypt a file with post-quantum hybrid keys
+#### Legacy X25519 keys
 
-```ts
-import * as age from "age-encryption"
-
-const identity = await age.generateHybridIdentity()
-const recipient = await age.identityToRecipient(identity)
-console.log(identity)
-console.log(recipient)
-
-// ...
-```
+`Encrypter` and `Decrypter` also support the original X25519 recipients
+(`age1...`) and identities (`AGE-SECRET-KEY-1...`). X25519 keys are not
+post-quantum, so files encrypted to them could become decryptable by future
+quantum computers. Generate new keys with `generateIdentity`, and re-encrypt
+files that were encrypted to X25519 recipients. See [age and post-quantum
+cryptography](https://age-encryption.org/pq-warning) for more details.
 
 #### ASCII armoring
 
@@ -88,11 +87,11 @@ const armored = age.armor.encode(ciphertext)
 
 console.log(armored)
 // -----BEGIN AGE ENCRYPTED FILE-----
-// YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB0QXVkQmNwZ3ZzYnNRZDJP
-// WlFId3hyeFNmRS9SdUVUTkFhY1FXSno5VUFBClNOSWhEbnhoK21TaEs3SWRGdklw
-// OW9pdlBZbDg3SEVSQ1FZZHBvUS90YjgKLS0tIGRCVXNNWmdJS0ZkNlNZbStPZWh4
-// N2FBNUJZdTFxMmYwVTEzUWwvTFVNeUkKrNZnrZjMlXvoCHz0FUS/bp9129XtSV1Q
-// 2twDjjAOwgBtBYoji9gKWgOG4w==
+// YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IG1sa2VtNzY4eDI1NTE5IEZZcnFYNG9y
+// YXkrL1BaUnlydmpqbEl3bmJrNnBrRm5HOC9CeWx5M3FTc1Vla2VYZURxcUxETWw3
+// ...
+// aEtoWWtqNnhZVHg2MGM0SUt4MXUrSVRmaitPazdwZUxSeHNHcDVLaDhNCtC4XR5x
+// hs4mtr1sIqu9B+n6s58JIdKGyYCz8ieCloovfMHzYc5MUCjlfTw=
 // -----END AGE ENCRYPTED FILE-----
 
 const d = new age.Decrypter()
@@ -284,6 +283,7 @@ All the features of the plugin are also available as a Go library at
 
 You can use a CryptoKey as an identity. It must have an `algorithm` of `X25519`,
 and support the `deriveBits` key usage. It doesn't need to be extractable.
+Note that X25519 keys are not post-quantum.
 
 ```ts
 const keyPair = await crypto.subtle.generateKey({ name: "X25519" }, false, ["deriveBits"])

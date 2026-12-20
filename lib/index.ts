@@ -22,7 +22,7 @@ export { Stanza }
  * This is a low-level interface that can be used to implement custom identity
  * types, such as plugins or remote APIs and secrets managers. Most users won't
  * need to interact with this directly, and should instead pass a string encoding
- * of a standard identity (`AGE-SECRET-KEY-1...`) to {@link Decrypter.addIdentity}.
+ * of a standard identity (`AGE-SECRET-KEY-PQ-1...`) to {@link Decrypter.addIdentity}.
  */
 export interface Identity {
     /**
@@ -49,7 +49,7 @@ export interface Identity {
  *
  * This is a low-level interface that can be used to implement custom recipient
  * types. Most users won't need to interact with this directly, and should
- * instead pass a string encoding of a standard recipient (`age1...`) to
+ * instead pass a string encoding of a standard recipient (`age1pq1...`) to
  * {@link Encrypter.addRecipient}.
  */
 export interface Recipient {
@@ -89,7 +89,9 @@ export interface ReadableStreamWithSize extends ReadableStream<Uint8Array> {
     size(sourceSize: number): number
 }
 
-export { generateIdentity, generateHybridIdentity, generateX25519Identity, identityToRecipient } from "./recipients.js"
+export { generateIdentity, generateHybridIdentity, identityToRecipient } from "./recipients.js"
+// eslint-disable-next-line @typescript-eslint/no-deprecated
+export { generateX25519Identity } from "./recipients.js"
 
 /**
  * Encrypts a file using the given passphrase or recipients.
