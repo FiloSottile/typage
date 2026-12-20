@@ -1,6 +1,6 @@
 import { describe, it, assert } from "vitest"
 import { base64nopad } from "@scure/base"
-import { encodeHeader, encodeHeaderNoMAC, parseHeader } from "../lib/format.js"
+import { encodeHeader, encodeHeaderNoMAC, parseHeader, Stanza } from "../lib/format.js"
 import { stream, readAll } from "../lib/io.js"
 
 const to_string = (a: Uint8Array): string => new TextDecoder().decode(a)
@@ -26,6 +26,24 @@ describe("parseHeader", () => {
         assert.deepEqual(encodeHeaderNoMAC(h.stanzas), h.headerNoMAC)
         const got = to_string(encodeHeader(h.stanzas, h.MAC)) + to_string(await readAll(h.rest))
         assert.deepEqual(got, exampleHeader)
+    })
+})
+
+describe("encodeHeaderNoMAC", () => {
+    const body = new Uint8Array(32)
+    it("should reject invalid stanza arguments", () => {
+        const invalid = [[], [""], ["X25519", ""], ["X25519 abc"], ["X25519", "a\n-> b"], ["X25519", "\u00e4"], ["X25519\t"]]
+        for (const args of invalid) {
+            assert.throws(() => encodeHeaderNoMAC([new Stanza(args, body)]), "invalid stanza arguments")
+        }
+    })
+    it("should reject a header without stanzas", () => {
+        assert.throws(() => encodeHeaderNoMAC([]), "no recipient stanzas")
+    })
+    it("should reject a header with more than 1024 stanzas", () => {
+        const s = new Stanza(["X25519", "abc"], body)
+        encodeHeaderNoMAC(new Array<Stanza>(1024).fill(s))
+        assert.throws(() => encodeHeaderNoMAC(new Array<Stanza>(1025).fill(s)), "too many recipient stanzas")
     })
 })
 
