@@ -96,7 +96,8 @@ func (i *Identity) assert(nonce []byte, pins map[string]string) ([]byte, error) 
 		}
 
 		// Try built-in user verification first (for devices that handle it
-		// on-device). libfido2 returns ErrPinRequired if a client PIN is needed.
+		// on-device). If a client PIN is needed, CTAP 2.1 devices return
+		// ErrPinRequired, and CTAP 2.0 devices return ErrUnsupportedOption.
 		pin, cached := pins[loc.Path]
 		assertion, err := device.Assertion(
 			i.relyingParty,
@@ -109,7 +110,8 @@ func (i *Identity) assert(nonce []byte, pins map[string]string) ([]byte, error) 
 				UV:         libfido2.True,
 			},
 		)
-		if !cached && errors.Is(err, libfido2.ErrPinRequired) {
+		if !cached && (errors.Is(err, libfido2.ErrPinRequired) ||
+			errors.Is(err, libfido2.ErrUnsupportedOption)) {
 			pin, err = i.getPIN()
 			if err != nil {
 				return nil, err
